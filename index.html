@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搬家打包清單 · Moving Checklist</title>
+<meta name="description" content="依房間分類的搬家打包清單、紙箱數量估算與搬家時間軸提醒。">
+<style>
+:root{--bg:#f6f3ec;--card:#fff;--ink:#2b2620;--muted:#7a7163;--accent:#c96f2e;--accent2:#2e7d6b;--line:#e7dfd2;--soft:#fbf7ef}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:linear-gradient(135deg,#8a4b1d,#c96f2e 55%,#e0a458);color:#fff;padding:28px 18px 22px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 16px}
+header h1{margin:0;font-size:clamp(26px,6vw,40px)}header p{margin:6px 0 0;opacity:.92}
+main{padding:18px 0 8px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 16px;box-shadow:0 2px 10px rgba(90,60,20,.06)}
+h2{margin:0 0 6px;font-size:20px}h3{margin:0;font-size:17px}.muted{color:var(--muted);font-size:14px}
+.bar{height:12px;background:#eee4d3;border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),#4db39a);border-radius:99px;transition:width.3s}
+.bar.small{height:8px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+ul.items{list-style:none;margin:10px 0;padding:0}ul.items li{display:flex;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px dashed var(--line)}
+ul.items label{flex:1;cursor:pointer}li.done label{text-decoration:line-through;color:var(--muted)}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent2);flex:none}
+input[type=text],input[type=number],select{padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;color:var(--ink);min-width:0}
+button{border:0;border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer;background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}button.teal{background:var(--accent2)}
+button.del{background:none;color:#b0483a;padding:2px 6px;font-size:16px}
+.addrow{display:flex;gap:8px}.addrow input{flex:1}
+.est{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(min-width:760px){.est{grid-template-columns:repeat(3,1fr)}}
+.est label{font-size:14px;color:var(--muted);display:block}.est input,.est select{width:100%;margin-top:4px}
+.big{font-size:34px;font-weight:800;color:var(--accent)}
+.boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.box{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}.box b{font-size:24px;display:block}
+.timeline{display:grid;gap:12px}@media(min-width:760px){.timeline{grid-template-columns:repeat(4,1fr)}}
+.stage{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}.stage h3{color:var(--accent)}
+.stage ul{margin:8px 0 0;padding-left:18px;font-size:14px}
+footer{color:var(--muted);font-size:13px;padding:10px 16px 34px;max-width:1060px;margin:0 auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2b2620;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity.25s;z-index:9}
+.toast.show{opacity:1}
+@media print{header{background:#fff;color:#000;padding:10px 0}.no-print,button,.addrow,.toast{display:none!important}.card{box-shadow:none;break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>📦 搬家打包清單</h1><p>依房間逐項打包、估算紙箱數量，搬家不再手忙腳亂。</p></div></header>
+<main class="wrap">
+<section class="card">
+<div class="row"><h2 class="grow">整體進度</h2><strong id="overallText">0%</strong></div>
+<div class="bar"><i id="overallBar" style="width:0%"></i></div>
+<p class="muted" id="overallDetail"></p>
+<div class="row no-print">
+<button id="printBtn" class="teal">🖨️ 列印清單</button>
+<button id="copyBtn" class="ghost">📋 複製文字</button>
+<button id="downloadBtn" class="ghost">⬇️ 下載.txt</button>
+<button id="resetBtn" class="ghost">↺ 全部重置</button>
+</div>
+</section>
+
+<section class="card">
+<h2>📦 紙箱數量估算</h2>
+<p class="muted">依房型、坪數與人數概算。假設：房型基準箱數（套房 8／1房 14／2房 22／3房 32／4房以上 42），坪數每超過 15 坪加 0.5 箱／坪，每多 1 人加 4 箱；尺寸分配小 30%／中 45%／大 25%。</p>
+<div class="est">
+<div><label for="estType">房型</label><select id="estType">
+<option value="studio">套房</option><option value="1">1 房 1 廳</option>
+<option value="2" selected>2 房 1 廳</option><option value="3">3 房 2 廳</option><option value="4">4 房以上</option>
+</select></div>
+<div><label for="estPing">坪數（坪）</label><input id="estPing" type="number" min="3" max="200" value="25"></div>
+<div><label for="estPeople">人數</label><input id="estPeople" type="number" min="1" max="10" value="2"></div>
+</div>
+<p style="margin:14px 0 0">預估總箱數 <span class="big" id="estTotal">–</span> 箱</p>
+<div class="boxes" id="estBoxes"></div>
+<p class="muted" id="estSupplies"></p>
+</section>
+
+<div class="grid" id="rooms"></div>
+
+<section class="card">
+<h2>🗓️ 搬家時間軸</h2>
+<div class="timeline" id="timeline"></div>
+</section>
+</main>
+<footer>
+<p><strong>免責聲明：</strong>本頁清單與紙箱估算僅供參考，實際所需數量依個人物品多寡、家具大小與搬家公司規定而異；貴重物品建議隨身攜帶，重要文件請先備份。資料僅儲存在您的瀏覽器（localStorage），不會上傳。</p>
+</footer>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+var ROOMS=[
+{id:"living",name:"客廳",icon:"🛋️",items:["電視與遙控器","音響／喇叭","沙發抱枕與毯子","茶几雜物","書籍與雜誌","裝飾品／相框","延長線與充電器","窗簾","地毯","遊戲機與手把"]},
+{id:"bedroom",name:"臥室",icon:"🛏️",items:["床單／被套／枕頭套","棉被與枕頭","當季衣物","換季衣物（真空袋）","鞋子","包包","化妝品與保養品","首飾盒","衣架","床頭雜物"]},
+{id:"kitchen",name:"廚房",icon:"🍳",items:["碗盤（氣泡布包覆）","杯子與馬克杯","鍋具與平底鍋","刀具（護套包好）","餐具／筷子／湯匙","調味料（密封）","乾糧與罐頭","小家電（電鍋／烤箱）","冰箱食物（搬家當天）","清潔用品"]},
+{id:"bathroom",name:"浴室",icon:"🛁",items:["毛巾與浴巾","盥洗用品","洗髮精／沐浴乳","牙刷牙膏","吹風機","衛生紙","清潔劑與刷子","藥品（常備）","洗衣籃","馬桶刷"]},
+{id:"study",name:"書房",icon:"📚",items:["電腦／筆電與充電器","螢幕（原箱或護角）","鍵盤滑鼠","重要文件檔案","書籍（小箱裝）","文具用品","印表機","檯燈","椅子配件／螺絲（貼標）","網路設備（路由器）"]},
+{id:"balcony",name:"陽台",icon:"🌿",items:["盆栽（防傾倒）","曬衣架與衣夾","掃把畚箕","拖把水桶","工具箱","腳踏車配件","戶外用品","寵物用品","回收物先處理","儲物箱雜物"]},
+{id:"valuables",name:"文件貴重物品",icon:"🔐",items:["身分證／健保卡／護照","存摺與印章","現金與信用卡","珠寶首飾","租約／權狀文件","保險單","鑰匙（新家／舊家）","手機與充電線","備份硬碟","隨身包（搬家當天用）"]}
+];
+var TIMELINE=[
+{when:"搬家前 4 週",tips:["確認搬家日期與搬家公司報價","整理不再需要的物品，捐贈或回收","通知房東／管理室，預約電梯","開始收集紙箱與打包材料"]},
+{when:"搬家前 2 週",tips:["打包不常用物品（換季衣物、書籍）","辦理地址變更（郵件、銀行、證件）","預約水電瓦斯網路移機／停用","貴重物品清單拍照存檔"]},
+{when:"搬家前 1 週",tips:["逐房打包並在箱外標示房間與內容","清空冰箱，處理易腐食物","準備搬家當天隨身包","確認新家鑰匙與停車／卸貨位置"]},
+{when:"搬家當天",tips:["貴重物品與文件隨身攜帶","逐箱點收，與清單核對","檢查舊家每個角落與櫃子","抄錄水電瓦斯錶度數拍照"]}
+];
+var TYPE_BASE={studio:8,"1":14,"2":22,"3":32,"4":42};
+var KEY="movingChecklistV1";
+function clamp(v,lo,hi){v=Number(v);if(!isFinite(v))v=lo;return Math.min(hi,Math.max(lo,v));}
+function estimateBoxes(input){
+input=input||{};
+var type=TYPE_BASE.hasOwnProperty(input.type)?String(input.type):"2";
+var ping=clamp(input.ping==null?25:input.ping,3,200);
+var people=Math.round(clamp(input.people==null?2:input.people,1,10));
+var raw=TYPE_BASE[type]+Math.max(0,ping-15)*0.5+(people-1)*4;
+var total=Math.max(1,Math.round(raw));
+var small=Math.round(total*0.30), large=Math.round(total*0.25);
+var medium=total-small-large;
+if(medium<0){medium=0;small=total-large;}
+return {type:type,ping:ping,people:people,total:total,small:small,medium:medium,large:large,
+tape:Math.max(1,Math.ceil(total/10)),
+bubbleRolls:Math.max(1,Math.ceil(total/15)),
+bubbleMeters:Math.ceil(total*0.6),
+markers:Math.max(1,Math.ceil(total/20)),
+labelPacks:Math.max(1,Math.ceil(total/30))};
+}
+function defaultState(){
+var items={};
+ROOMS.forEach(function(r){items[r.id]=r.items.map(function(n){return{name:n,done:false,custom:false};});});
+return {items:items,est:{type:"2",ping:25,people:2}};
+}
+var state=defaultState();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function load(){
+try{var s=JSON.parse(localStorage.getItem(KEY)||"null");
+if(s&&s.items){state=s;
+ROOMS.forEach(function(r){if(!Array.isArray(state.items[r.id]))state.items[r.id]=[];});
+if(!state.est)state.est={type:"2",ping:25,people:2};}
+}catch(e){}
+}
+function progress(){
+var done=0,total=0,perRoom={};
+ROOMS.forEach(function(r){
+var arr=state.items[r.id]||[],d=arr.filter(function(i){return i.done;}).length;
+perRoom[r.id]={done:d,total:arr.length,pct:arr.length?Math.round(d/arr.length*100):0};
+done+=d;total+=arr.length;
+});
+return {done:done,total:total,pct:total?Math.round(done/total*100):0,perRoom:perRoom};
+}
+function addItem(roomId,name){
+name=String(name||"").trim();if(!name||!state.items[roomId])return null;
+var it={name:name,done:false,custom:true};state.items[roomId].push(it);save();render();return it;
+}
+function toggleItem(roomId,idx){
+var it=(state.items[roomId]||[])[idx];if(!it)return null;
+it.done=!it.done;save();render();return it;
+}
+function removeItem(roomId,idx){
+var arr=state.items[roomId]||[];if(idx<0||idx>=arr.length)return null;
+var removed=arr.splice(idx,1)[0];save();render();return removed;
+}
+function reset(force){
+if(!force){var ok=false;try{ok=window.confirm("確定要重置全部清單與估算嗎？此動作無法復原。");}catch(e){}
+if(!ok)return false;}
+state=defaultState();try{localStorage.removeItem(KEY);}catch(e){}
+save();syncEstInputs();render();return true;
+}
+function exportText(){
+var p=progress(),e=estimateBoxes(state.est),lines=[];
+lines.push("📦 搬家打包清單");
+lines.push("整體進度："+p.done+"/"+p.total+"（"+p.pct+"%）");
+lines.push("紙箱估算：共 "+e.total+" 箱（小 "+e.small+"／中 "+e.medium+"／大 "+e.large+"），封箱膠帶 "+e.tape+" 捲，氣泡布約 "+e.bubbleMeters+" 公尺（"+e.bubbleRolls+" 捲）");
+ROOMS.forEach(function(r){
+var pr=p.perRoom[r.id];
+lines.push("","== "+r.name+" == "+pr.done+"/"+pr.total+"（"+pr.pct+"%）");
+(state.items[r.id]||[]).forEach(function(i){lines.push((i.done?"[x] ":"[] ")+i.name);});
+});
+lines.push("","（僅供參考，實際依個人物品而定）");
+return lines.join("\n");
+}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");
+setTimeout(function(){t.classList.remove("show");},1800);}
+function render(){
+var p=progress();
+document.getElementById("overallText").textContent=p.pct+"%";
+document.getElementById("overallBar").style.width=p.pct+"%";
+document.getElementById("overallDetail").textContent="已完成 "+p.done+" / "+p.total+" 項";
+var e=estimateBoxes(state.est);
+document.getElementById("estTotal").textContent=e.total;
+document.getElementById("estBoxes").innerHTML=
+[["小箱",e.small,"書籍、碗盤等重物"],["中箱",e.medium,"一般物品主力"],["大箱",e.large,"棉被、衣物等輕物"]]
+.map(function(b){return '<div class="box"><b>'+b[1]+'</b>'+b[0]+' 箱<div class="muted">'+b[2]+'</div></div>';}).join("");
+document.getElementById("estSupplies").textContent="耗材建議：封箱膠帶 "+e.tape+" 捲、氣泡布約 "+e.bubbleMeters+" 公尺（"+e.bubbleRolls+" 捲）、油性筆 "+e.markers+" 支、標籤貼紙 "+e.labelPacks+" 包。";
+document.getElementById("rooms").innerHTML=ROOMS.map(function(r){
+var pr=p.perRoom[r.id];
+var lis=(state.items[r.id]||[]).map(function(it,i){
+return '<li class="'+(it.done?"done":"")+'"><input type="checkbox" data-room="'+r.id+'" data-idx="'+i+'" '+(it.done?"checked":"")+' aria-label="'+esc(it.name)+'">'+
+'<label data-room="'+r.id+'" data-idx="'+i+'">'+esc(it.name)+(it.custom?' <span class="muted">(自訂)</span>':"")+'</label>'+
+'<button class="del no-print" data-del-room="'+r.id+'" data-del-idx="'+i+'" title="刪除">✕</button></li>';
+}).join("");
+return '<section class="card" style="margin:0"><div class="row"><h3 class="grow">'+r.icon+" "+r.name+'</h3><span class="muted room-pct" data-room-pct="'+r.id+'">'+pr.done+"/"+pr.total+" · "+pr.pct+'%</span></div>'+
+'<div class="bar small" style="margin-top:8px"><i style="width:'+pr.pct+'%"></i></div>'+
+'<ul class="items">'+lis+'</ul>'+
+'<div class="addrow no-print"><input type="text" placeholder="新增自訂項目…" data-add-input="'+r.id+'" maxlength="60">'+
+'<button data-add-btn="'+r.id+'">新增</button></div></section>';
+}).join("");
+document.getElementById("timeline").innerHTML=TIMELINE.map(function(s){
+return '<div class="stage"><h3>'+s.when+'</h3><ul>'+s.tips.map(function(t){return "<li>"+esc(t)+"</li>";}).join("")+"</ul></div>";
+}).join("");
+}
+function syncEstInputs(){
+document.getElementById("estType").value=state.est.type;
+document.getElementById("estPing").value=state.est.ping;
+document.getElementById("estPeople").value=state.est.people;
+}
+function onEstChange(){
+state.est={type:document.getElementById("estType").value,
+ping:Number(document.getElementById("estPing").value),
+people:Number(document.getElementById("estPeople").value)};
+save();render();
+}
+["estType","estPing","estPeople"].forEach(function(id){
+document.getElementById(id).addEventListener("input",onEstChange);
+document.getElementById(id).addEventListener("change",onEstChange);
+});
+document.getElementById("rooms").addEventListener("click",function(ev){
+var t=ev.target;
+if(t.matches("input[type=checkbox]")){toggleItem(t.dataset.room,Number(t.dataset.idx));}
+else if(t.dataset.delRoom){removeItem(t.dataset.delRoom,Number(t.dataset.delIdx));}
+else if(t.dataset.addBtn){
+var input=document.querySelector('[data-add-input="'+t.dataset.addBtn+'"]');
+if(addItem(t.dataset.addBtn,input.value))toast("已新增項目");
+}else if(t.matches("label[data-room]")){
+toggleItem(t.dataset.room,Number(t.dataset.idx));
+}
+});
+document.getElementById("rooms").addEventListener("keydown",function(ev){
+if(ev.key==="Enter"&&ev.target.dataset.addInput){
+if(addItem(ev.target.dataset.addInput,ev.target.value))toast("已新增項目");
+}
+});
+document.getElementById("printBtn").addEventListener("click",function(){try{window.print();}catch(e){}});
+document.getElementById("copyBtn").addEventListener("click",function(){
+var text=exportText();
+function done(){toast("已複製清單文字");}
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done,function(){fallback();});
+}else fallback();
+function fallback(){
+var ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+ta.select();try{document.execCommand("copy");}catch(e){}
+document.body.removeChild(ta);done();
+}
+});
+document.getElementById("downloadBtn").addEventListener("click",function(){
+try{
+var blob=new Blob([exportText()],{type:"text/plain;charset=utf-8"});
+var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+a.download="moving-checklist.txt";document.body.appendChild(a);a.click();
+document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href);},500);
+toast("已下載.txt");
+}catch(e){toast("此瀏覽器不支援下載，請用複製文字");}
+});
+document.getElementById("resetBtn").addEventListener("click",function(){
+if(reset(false))toast("已重置");
+});
+load();syncEstInputs();render();
+window.__app={ROOMS:ROOMS,TIMELINE:TIMELINE,TYPE_BASE:TYPE_BASE,estimateBoxes:estimateBoxes,
+progress:progress,addItem:addItem,toggleItem:toggleItem,removeItem:removeItem,reset:reset,
+exportText:exportText,render:render,
+get state(){return state;}};
+</script>
+</body>
+</html>
